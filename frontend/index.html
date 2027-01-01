@@ -13,14 +13,10 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <div class="app">
-    <!-- TOPBAR -->
     <header class="topbar">
       <button class="icon-btn" id="openSidebar" aria-label="Menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -31,7 +27,9 @@
       </button>
 
       <div class="brand">
-        <span class="brand-mark"><img src="/assets/logo.jpg" alt="Dreks" style="width:100%;height:100%;object-fit:contain;display:block;background:#635bff;" /></span>
+        <span class="brand-mark">
+          <img src="/assets/logo.jpg" alt="Dreks" />
+        </span>
         <span class="brand-text">Dreks</span>
       </div>
 
@@ -43,14 +41,13 @@
       </button>
     </header>
 
-    <!-- CHAT -->
     <main class="chat" id="chat">
       <section class="hero" id="hero">
         <div class="logo-ring">
           <img src="/assets/logo.jpg" alt="Dreks" />
         </div>
         <h1>Bonjour, je suis <span>Dreks</span></h1>
-        <p>Assistant local & testeur JavaScript. Posez une question ou collez du code.</p>
+        <p>Assistant local & analyseur de code. Posez une question ou collez du code Python / JavaScript.</p>
         <div class="quick-chips">
           <button class="chip" data-action="hello">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
@@ -58,7 +55,7 @@
           </button>
           <button class="chip" data-action="demo">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L2 12l6 6M16 6l6 6-6 6"/></svg>
-            <span>Tester console.log</span>
+            <span>Analyser du code</span>
           </button>
           <button class="chip" data-action="ide">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 20h8"/></svg>
@@ -68,7 +65,6 @@
       </section>
     </main>
 
-    <!-- COMPOSER -->
     <form class="composer" id="composer">
       <button type="button" class="icon-btn ghost" id="clearChat" title="Nouvelle conversation" aria-label="Effacer">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -76,7 +72,7 @@
         </svg>
       </button>
 
-      <textarea id="input" rows="1" placeholder="Écrire un message..." autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea>
+      <textarea id="input" rows="1" placeholder="Écrire un message ou coller du code..." autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea>
 
       <button type="submit" class="send-btn" id="sendBtn" disabled aria-label="Envoyer">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -86,10 +82,8 @@
     </form>
   </div>
 
-  <!-- OVERLAY -->
   <div class="overlay" id="overlay"></div>
 
-  <!-- SIDEBAR -->
   <aside class="panel sidebar" id="sidebar">
     <div class="panel-head">
       <strong>Historique</strong>
@@ -102,20 +96,26 @@
     </div>
   </aside>
 
-  <!-- IDE -->
+  <!-- Panneau IDE intégré -->
   <aside class="panel ide" id="idePanel">
     <div class="panel-head">
-      <strong>Mini-IDE JavaScript</strong>
-      <button class="icon-btn" data-close="ide" aria-label="Fermer">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>
-      </button>
+      <strong>Mini-IDE</strong>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <select id="ideLang" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:12px;font-family:inherit;">
+          <option value="javascript">JavaScript</option>
+          <option value="python">Python (analyse)</option>
+        </select>
+        <button class="icon-btn" data-close="ide" aria-label="Fermer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>
+        </button>
+      </div>
     </div>
     <div class="ide-body">
-      <textarea id="ideCode" spellcheck="false" placeholder="// Votre code JavaScript...&#10;console.log('Hello Dreks');"></textarea>
+      <textarea id="ideCode" spellcheck="false" placeholder="// Votre code...&#10;console.log('Hello Dreks');"></textarea>
       <div class="ide-actions">
         <button id="runIde" class="btn primary">
           <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-          <span>Exécuter</span>
+          <span id="runIdeLabel">Exécuter</span>
         </button>
         <button id="clearIde" class="btn ghost">Effacer</button>
       </div>

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Dreks IDE</title>
+<style>
+  :root {
+    --bg: #0a0b0f;
+    --bg-elev: #111319;
+    --border: #22252f;
+    --text: #e8eaf0;
+    --muted: #6e7387;
+    --accent: #8b5cf6;
+    --accent-grad: linear-gradient(135deg, #a855f7, #6366f1);
+    --ok: #3fb950;
+    --err: #f85149;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, 'JetBrains Mono', 'Courier New', monospace;
+    font-size: 14px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+  .title {
+    font-weight: 700;
+    font-size: 15px;
+    background: var(--accent-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-family: inherit;
+    font-size: 13px;
+  }
+  .layout {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .editor-pane {
+    flex: 1.2;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+  }
+  .toolbar {
+    display: flex;
+    gap: 6px;
+    padding: 8px 10px;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .toolbar button {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, border-color .15s;
+  }
+  .toolbar button:hover { background: rgba(255,255,255,0.05); border-color: var(--accent); }
+  .toolbar button.primary {
+    background: var(--accent-grad);
+    border-color: transparent;
+    color: #fff;
+    font-weight: 600;
+  }
+  .toolbar button.primary:active { transform: scale(.96); }
+
+  #code {
+    flex: 1;
+    width: 100%;
+    resize: none;
+    border: none;
+    outline: none;
+    background: #0d1117;
+    color: #c9d1d9;
+    padding: 12px 14px;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.55;
+    tab-size: 2;
+    white-space: pre;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .console-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .console-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  #output {
+    flex: 1;
+    overflow: auto;
+    padding: 12px 14px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ok { color: var(--ok); }
+  .err { color: var(--err); }
+  .warn { color: var(--warn); }
+  .muted { color: var(--muted); }
+  .line { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
+  .line:last-child { border-bottom: none; }
+
+  @media (min-width: 768px) {
+    .layout { flex-direction: row; }
+    .editor-pane { border-bottom: none; border-right: 1px solid var(--border); flex: 1.1; }
+    .console-pane { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">Dreks · IDE</div>
+    <select id="lang">
+      <option value="javascript">JavaScript</option>
+      <option value="python">Python (analyse)</option>
+    </select>
+  </header>
+
+  <div class="layout">
+    <div class="editor-pane">
+      <div class="toolbar">
+        <button id="runBtn" class="primary">▶ Exécuter</button>
+        <button id="analyzeBtn">Analyser</button>
+        <button id="clearBtn">Effacer</button>
+        <button id="saveBtn">Sauvegarder</button>
+        <button id="loadBtn">Charger</button>
+      </div>
+      <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="// Écris ton code ici...&#10;console.log('Hello Dreks');"></textarea>
+    </div>
+
+    <div class="console-pane">
+      <div class="console-head">
+        <span>Console</span>
+        <button id="clearOut" style="background:none;border:none;color:var(--muted);font-size:11px;cursor:pointer;">vider</button>
+      </div>
+      <div id="output"><span class="muted">En attente…</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var code = document.getElementById("code");
+  var out = document.getElementById("output");
+  var langSel = document.getElementById("lang");
+
+  // ---------- HELPERS ----------
+  function escapeHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  }
+  function clearOut() {
+    out.innerHTML = '<span class="muted">En attente…</span>';
+  }
+  function setOut(html) {
+    out.innerHTML = html;
+  }
+  function appendOut(html) {
+    if (out.querySelector(".muted")) out.innerHTML = "";
+    out.innerHTML += html;
+    out.scrollTop = out.scrollHeight;
+  }
+
+  // ---------- RUN JS ----------
+  function runJS() {
+    var src = code.value;
+    if (!src.trim()) { setOut('<span class="warn">Code vide.</span>'); return; }
+
+    setOut('<span class="muted">Exécution…</span>');
+
+    fetch("/api/run-js", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: src })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.success) {
+          var s = '<div class="line ok">✔ Succès</div>';
+          if (data.stdout) s += '<div class="line">' + escapeHtml(data.stdout) + '</div>';
+          else s += '<div class="line muted">(pas de sortie)</div>';
+          if (data.stderr) s += '<div class="line err">' + escapeHtml(data.stderr) + '</div>';
+          s += '<div class="line muted">exit ' + (data.exitCode != null ? data.exitCode : "?") + '</div>';
+          setOut(s);
+        } else {
+          var s2 = '<div class="line err">✘ Erreur (' + escapeHtml(data.phase || "?") + ')</div>';
+          s2 += '<div class="line err">' + escapeHtml(data.log || data.stderr || "Erreur inconnue") + '</div>';
+          setOut(s2);
+        }
+      })
+      .catch(function (e) {
+        setOut('<div class="line err">Erreur réseau : ' + escapeHtml(e.message) + '</div>');
+      });
+  }
+
+  // ---------- ANALYSE (Python ou JS) ----------
+  function analyze() {
+    var src = code.value;
+    if (!src.trim()) { setOut('<span class="warn">Code vide.</span>'); return; }
+
+    setOut('<span class="muted">Analyse…</span>');
+
+    fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: src, lang: langSel.value })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.error) {
+          setOut('<div class="line err">✘ ' + escapeHtml(data.error) + '</div>');
+          return;
+        }
+        var s = '<div class="line ok"><strong>Résumé</strong><br>' + escapeHtml(data.summary || "") + '</div>';
+
+        if (data.blocks && data.blocks.length) {
+          s += '<div class="line"><strong>Détail</strong></div>';
+          data.blocks.slice(0, 40).forEach(function (b) {
+            s += '<div class="line" style="color:var(--muted)">' + escapeHtml(b.text) + '</div>';
+          });
+          if (data.blocks.length > 40) {
+            s += '<div class="line muted">… et ' + (data.blocks.length - 40) + ' autres.</div>';
+          }
+        }
+
+        if (data.bugs && data.bugs.length) {
+          s += '<div class="line warn"><strong>Bugs (' + data.bugs.length + ')</strong></div>';
+          data.bugs.forEach(function (bug) {
+            var cls = bug.severity === "error" ? "err" : (bug.severity === "warning" ? "warn" : "muted");
+            s += '<div class="line ' + cls + '">[' + bug.severity.toUpperCase() + '] Ligne ' + (bug.line || "?") + ' : ' + escapeHtml(bug.message);
+            if (bug.fix) s += '<br><span class="muted" style="font-size:11.5px">→ ' + escapeHtml(bug.fix) + '</span>';
+            s += '</div>';
+          });
+        } else {
+          s += '<div class="line ok">Aucun bug détecté.</div>';
+        }
+        setOut(s);
+      })
+      .catch(function (e) {
+        setOut('<div class="line err">Erreur réseau : ' + escapeHtml(e.message) + '</div>');
+      });
+  }
+
+  // ---------- SAVE / LOAD (localStorage) ----------
+  function save() {
+    try {
+      localStorage.setItem("dreks_ide_code", code.value);
+      appendOut('<div class="line ok">✓ Sauvegardé</div>');
+    } catch (e) {
+      appendOut('<div class="line err">Erreur save : ' + escapeHtml(e.message) + '</div>');
+    }
+  }
+  function load() {
+    var v = localStorage.getItem("dreks_ide_code");
+    if (v) { code.value = v; appendOut('<div class="line ok">✓ Chargé</div>'); }
+    else { appendOut('<div class="line muted">Aucun code sauvegardé.</div>'); }
+  }
+
+  // ---------- BIND ----------
+  document.getElementById("runBtn").onclick = function () {
+    if (langSel.value === "javascript") runJS();
+    else analyze();
+  };
+  document.getElementById("analyzeBtn").onclick = analyze;
+  document.getElementById("clearBtn").onclick = function () { code.value = ""; code.focus(); };
+  document.getElementById("clearOut").onclick = clearOut;
+  document.getElementById("saveBtn").onclick = save;
+  document.getElementById("loadBtn").onclick = load;
+
+  // Tab = indentation
+  code.addEventListener("keydown", function (e) {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      var s = code.selectionStart, end = code.selectionEnd;
+      code.value = code.value.substring(0, s) + "  " + code.value.substring(end);
+      code.selectionStart = code.selectionEnd = s + 2;
+    }
+  });
+
+  // Auto-chargement du dernier code sauvegardé
+  try {
+    var saved = localStorage.getItem("dreks_ide_code");
+    if (saved) code.value = saved;
+  } catch (e) {}
+
+  console.log("Dreks IDE prêt.");
+})();
+</script>
+</body>
+</html>

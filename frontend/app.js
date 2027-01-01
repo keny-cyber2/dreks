@@ -1,76 +1,102 @@
 // ============================================================
-// DREKS AI - v3
+// DREKS AI - Frontend principal (chat + IDE)
 // ============================================================
-(() => {
+(function () {
   "use strict";
 
-  const $ = (s) => document.querySelector(s);
-  const chat = $("#chat");
-  const input = $("#input");
-  const sendBtn = $("#sendBtn");
-  const overlay = $("#overlay");
-  const sidebar = $("#sidebar");
-  const idePanel = $("#idePanel");
+  var $ = function (s) { return document.querySelector(s); };
+  var chat = $("#chat");
+  var input = $("#input");
+  var sendBtn = $("#sendBtn");
+  var overlay = $("#overlay");
+  var sidebar = $("#sidebar");
+  var idePanel = $("#idePanel");
+  var ideLang = $("#ideLang");
+  var ideCode = $("#ideCode");
+  var ideOutput = $("#ideOutput");
+  var runIdeLabel = $("#runIdeLabel");
 
-  let isBusy = false;
+  var isBusy = false;
 
   // ---------- PWA ----------
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    navigator.serviceWorker.register("/sw.js").catch(function () {});
   }
 
   // ---------- INIT ----------
   function init() {
-    $("#openSidebar").onclick = () => openPanel(sidebar);
-    $("#openIDE").onclick = () => openPanel(idePanel);
+    $("#openSidebar").onclick = function () { openPanel(sidebar); };
+    $("#openIDE").onclick = function () { openPanel(idePanel); };
     overlay.onclick = closeAllPanels;
 
-    document.querySelectorAll("[data-close]").forEach((btn) => {
-      btn.onclick = () => {
-        const t = btn.dataset.close;
+    document.querySelectorAll("[data-close]").forEach(function (btn) {
+      btn.onclick = function () {
+        var t = btn.getAttribute("data-close");
         if (t === "sidebar") sidebar.classList.remove("open");
         if (t === "ide") idePanel.classList.remove("open");
         updateOverlay();
       };
     });
 
-    document.querySelectorAll(".chip").forEach((chip) => {
-      chip.onclick = () => handleChip(chip.dataset.action);
+    document.querySelectorAll(".chip").forEach(function (chip) {
+      chip.onclick = function () { handleChip(chip.getAttribute("data-action")); };
     });
 
-    $("#composer").addEventListener("submit", (e) => {
+    $("#composer").addEventListener("submit", function (e) {
       e.preventDefault();
       sendMessage(input.value);
     });
 
-    input.addEventListener("input", () => {
+    input.addEventListener("input", function () {
       input.style.height = "auto";
       input.style.height = Math.min(input.scrollHeight, 160) + "px";
       sendBtn.disabled = !input.value.trim() || isBusy;
     });
 
-    input.addEventListener("keydown", (e) => {
+    input.addEventListener("keydown", function (e) {
       if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         sendMessage(input.value);
       }
     });
 
-    $("#clearChat").onclick = () => {
+    $("#clearChat").onclick = function () {
       chat.innerHTML = "";
       renderHero();
     };
 
-    $("#runIde").onclick = runIdeCode;
-    $("#clearIde").onclick = () => {
-      $("#ideCode").value = "";
-      setIdeOutput("<span class='muted'>En attente…</span>");
+    $("#runIde").onclick = runIdeAction;
+    $("#clearIde").onclick = function () {
+      ideCode.value = "";
+      setIdeOutput('<span class="muted">En attente…</span>');
     };
+
+    // changer le label du bouton quand le langage change
+    ideLang.addEventListener("change", function () {
+      runIdeLabel.textContent = ideLang.value === "javascript" ? "Exécuter" : "Analyser";
+    });
+
+    // Tab = indentation
+    ideCode.addEventListener("keydown", function (e) {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        var s = ideCode.selectionStart;
+        var end = ideCode.selectionEnd;
+        ideCode.value = ideCode.value.substring(0, s) + "  " + ideCode.value.substring(end);
+        ideCode.selectionStart = ideCode.selectionEnd = s + 2;
+      }
+    });
+
+    // charger dernier code IDE sauvegardé
+    try {
+      var saved = localStorage.getItem("dreks_ide_code");
+      if (saved) ideCode.value = saved;
+    } catch (e) {}
   }
 
   // ---------- PANELS ----------
   function updateOverlay() {
-    const anyOpen = sidebar.classList.contains("open") || idePanel.classList.contains("open");
+    var anyOpen = sidebar.classList.contains("open") || idePanel.classList.contains("open");
     overlay.classList.toggle("active", anyOpen);
   }
   function openPanel(panel) {
@@ -88,51 +114,39 @@
   // ---------- CHIPS ----------
   function handleChip(action) {
     if (action === "hello") sendMessage("Bonjour");
-    else if (action === "demo") sendMessage("console.log('Hello Dreks', 2 + 2)");
+    else if (action === "demo") sendMessage("def calcul(a, b):\n    return a + b");
     else if (action === "ide") openPanel(idePanel);
   }
 
   // ---------- HERO ----------
   function renderHero() {
-    chat.innerHTML = `
-      <section class="hero" id="hero">
-        <div class="logo-ring">
-          <img src="/assets/logo.jpg" alt="Dreks" />
-        </div>
-        <h1>Bonjour, je suis <span>Dreks</span></h1>
-        <p>Assistant local & testeur JavaScript. Posez une question ou collez du code.</p>
-        <div class="quick-chips">
-          <button class="chip" data-action="hello">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-            <span>Saluer</span>
-          </button>
-          <button class="chip" data-action="demo">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L2 12l6 6M16 6l6 6-6 6"/></svg>
-            <span>Tester console.log</span>
-          </button>
-          <button class="chip" data-action="ide">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 20h8"/></svg>
-            <span>Ouvrir l'IDE</span>
-          </button>
-        </div>
-      </section>
-    `;
-    chat.querySelectorAll(".chip").forEach((chip) => {
-      chip.onclick = () => handleChip(chip.dataset.action);
+    chat.innerHTML = ''
+      + '<section class="hero" id="hero">'
+      + '  <div class="logo-ring"><img src="/assets/logo.jpg" alt="Dreks" /></div>'
+      + '  <h1>Bonjour, je suis <span>Dreks</span></h1>'
+      + '  <p>Assistant local & analyseur de code. Posez une question ou collez du code Python / JavaScript.</p>'
+      + '  <div class="quick-chips">'
+      + '    <button class="chip" data-action="hello"><span>Saluer</span></button>'
+      + '    <button class="chip" data-action="demo"><span>Analyser du code</span></button>'
+      + '    <button class="chip" data-action="ide"><span>Ouvrir l\'IDE</span></button>'
+      + '  </div>'
+      + '</section>';
+    chat.querySelectorAll(".chip").forEach(function (chip) {
+      chip.onclick = function () { handleChip(chip.getAttribute("data-action")); };
     });
   }
 
   // ---------- MESSAGES ----------
   function hideHero() {
-    const h = document.getElementById("hero");
+    var h = document.getElementById("hero");
     if (h) h.remove();
   }
 
   function appendUser(text) {
     hideHero();
-    const div = document.createElement("div");
+    var div = document.createElement("div");
     div.className = "msg user";
-    const b = document.createElement("div");
+    var b = document.createElement("div");
     b.className = "bubble";
     b.textContent = text;
     div.appendChild(b);
@@ -141,178 +155,261 @@
   }
 
   function appendBot(html) {
-    const div = document.createElement("div");
+    var div = document.createElement("div");
     div.className = "msg bot";
-    div.innerHTML = `
-      <div class="bot-label"><span class="dot"></span>Dreks</div>
-      <div class="bubble">${html}</div>
-    `;
+    div.innerHTML = '<div class="bot-label"><span class="dot"></span>Dreks</div>'
+                  + '<div class="bubble">' + html + '</div>';
     chat.appendChild(div);
     scrollBottom();
   }
 
   function scrollBottom() {
-    requestAnimationFrame(() => {
+    requestAnimationFrame(function () {
       chat.scrollTop = chat.scrollHeight;
     });
   }
 
-  // ---------- LOGIQUE ----------
-  const SMALL_TALK = [
+  // ---------- SMALL TALK ----------
+  var SMALL_TALK = [
     { keys: ["bonjour", "salut", "hello", "coucou", "hey"], replies: [
       "Bonjour. Que puis-je faire pour vous ?",
-      "Salut. Prêt à tester du code ?"
+      "Salut. Prêt à analyser du code ?"
     ]},
     { keys: ["merci", "thanks"], replies: ["Avec plaisir."] },
-    { keys: ["qui es-tu", "qui es tu", "ton nom"], replies: ["Je suis Dreks, un assistant local. Je réponds hors-ligne et je peux exécuter du JavaScript."] }
+    { keys: ["qui es-tu", "qui es tu", "ton nom"], replies: ["Je suis Dreks, un assistant local. Je réponds hors-ligne et j'analyse du Python et du JavaScript."] }
   ];
 
-  function looksLikeCode(text) {
-    const t = text.trim();
-    if (/^(js|test|run)\s*:/i.test(t)) return true;
-    return /[{};]|=>|\bfunction\b|\bconst\b|\blet\b|\bconsole\./.test(t);
-  }
-
-  async function sendMessage(raw) {
-    const text = (raw || "").trim();
-    if (!text || isBusy) return;
-
-    input.value = "";
-    input.style.height = "auto";
-    sendBtn.disabled = true;
-
-    appendUser(text);
-
-    const cleaned = text.replace(/^(js|test|run)\s*:/i, "").trim();
-
-    isBusy = true;
-    if (looksLikeCode(cleaned)) {
-      await handleCodeInChat(cleaned);
-    } else {
-      await handleSmallTalk(text);
-    }
-    isBusy = false;
-    sendBtn.disabled = !input.value.trim();
-  }
-
   function handleSmallTalk(text) {
-    const t = text.toLowerCase();
-    let reply = null;
-    for (const entry of SMALL_TALK) {
-      if (entry.keys.some((k) => t.includes(k))) {
+    var t = text.toLowerCase();
+    var reply = null;
+    for (var i = 0; i < SMALL_TALK.length; i++) {
+      var entry = SMALL_TALK[i];
+      if (entry.keys.some(function (k) { return t.indexOf(k) !== -1; })) {
         reply = entry.replies[Math.floor(Math.random() * entry.replies.length)];
         break;
       }
     }
     if (!reply) {
-      reply = "Je n'ai pas compris. Essayez une question simple, ou collez du code JavaScript (par exemple : console.log(2+2)).";
+      reply = "Je n'ai pas compris. Essayez une question simple, ou collez du code Python / JavaScript pour que je l'analyse.";
     }
-    return new Promise((resolve) => {
-      setTimeout(() => {
+    return new Promise(function (resolve) {
+      setTimeout(function () {
         appendBot(escapeHtml(reply));
         resolve();
       }, 220);
     });
   }
 
-  async function handleCodeInChat(code) {
-    const loader = document.createElement("div");
+  // ---------- DÉTECTION CODE ----------
+  function looksLikeCode(text) {
+    var t = text.trim();
+    if (/^(js|test|run|py|python)\s*:/i.test(t)) return true;
+    if (/[{};]|=>|\bfunction\b|\bconst\b|\blet\b|\bvar\b|\bconsole\.|\bwindow\.|\bdocument\./.test(t)) return true;
+    if (/^\s*(def|class|import|from|if|elif|else|for|while|try|except|with|return|print)\b/m.test(t)) return true;
+    if (/\bdef\s+\w+\s*\(/.test(t)) return true;
+    return false;
+  }
+
+  // ---------- ENVOI MESSAGE ----------
+  function sendMessage(raw) {
+    var text = (raw || "").trim();
+    if (!text || isBusy) return;
+
+    input.value = "";
+    input.style.height = "auto";
+    sendBtn.disabled = true;
+    isBusy = true;
+
+    appendUser(text);
+
+    var cleaned = text.replace(/^(js|test|run|py|python)\s*:/i, "").trim();
+
+    var promise;
+    if (looksLikeCode(cleaned)) {
+      promise = analyzeCodeInChat(cleaned);
+    } else {
+      promise = handleSmallTalk(text);
+    }
+
+    promise.then(function () {
+      isBusy = false;
+      sendBtn.disabled = !input.value.trim();
+    }, function () {
+      isBusy = false;
+      sendBtn.disabled = !input.value.trim();
+    });
+  }
+
+  // ---------- ANALYSE CODE (chat) ----------
+  function analyzeCodeInChat(code) {
+    var loader = document.createElement("div");
     loader.className = "msg bot";
-    loader.innerHTML = `
-      <div class="bot-label"><span class="dot"></span>Dreks</div>
-      <div class="bubble">Exécution en cours…</div>
-    `;
+    loader.innerHTML = '<div class="bot-label"><span class="dot"></span>Dreks · Analyse</div>'
+                     + '<div class="bubble">Analyse en cours…</div>';
     chat.appendChild(loader);
     scrollBottom();
 
-    let data;
-    try {
-      const res = await fetch("/api/run-js", {
+    return new Promise(function (resolve) {
+      var controller = new AbortController();
+      var timer = setTimeout(function () { controller.abort(); }, 20000);
+
+      fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
-      });
-      data = await res.json();
-    } catch (err) {
-      loader.remove();
-      appendBot(escapeHtml("Erreur réseau : " + err.message));
+        body: JSON.stringify({ code: code }),
+        signal: controller.signal
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          clearTimeout(timer);
+          loader.remove();
+          renderAnalysis(data);
+          resolve();
+        })
+        .catch(function (err) {
+          clearTimeout(timer);
+          loader.remove();
+          appendBot(escapeHtml("Erreur réseau / timeout : " + err.message));
+          resolve();
+        });
+    });
+  }
+
+  function renderAnalysis(data) {
+    if (!data || data.error && !data.summary) {
+      appendBot(escapeHtml("Analyse impossible : " + ((data && data.error) || "erreur inconnue")));
       return;
     }
 
-    loader.remove();
+    var lang = (data.language || "code").toUpperCase();
+    var html = '<div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;font-weight:600;margin-bottom:8px;">' + escapeHtml(lang) + '</div>';
 
-    const success = !!data.success;
-    const body = success
-      ? escapeHtml(data.stdout || "(sortie vide)")
-      : escapeHtml(data.log || data.stderr || "Erreur inconnue");
+    // Résumé
+    html += '<p style="margin-bottom:10px;">' + escapeHtml(data.summary || "") + '</p>';
 
-    const statusLabel = success ? "Exécution réussie" : (data.phase || "erreur");
-    const statusClass = success ? "status-ok" : "status-err";
+    // Blocs
+    if (data.blocks && data.blocks.length) {
+      html += '<ul style="list-style:none;padding:0;margin:0 0 10px 0;">';
+      var limit = Math.min(data.blocks.length, 30);
+      for (var i = 0; i < limit; i++) {
+        var b = data.blocks[i];
+        html += '<li style="padding:4px 0;border-bottom:1px solid var(--border);font-size:13.5px;color:var(--text-dim);">' + escapeHtml(b.text) + '</li>';
+      }
+      if (data.blocks.length > 30) {
+        html += '<li style="padding:4px 0;font-size:12px;color:var(--muted);">… et ' + (data.blocks.length - 30) + ' autres.</li>';
+      }
+      html += '</ul>';
+    }
 
-    const card = document.createElement("div");
-    card.className = "msg bot";
-    card.innerHTML = `
-      <div class="bot-label"><span class="dot"></span>Dreks · Console</div>
-      <div class="console-card">
-        <div class="console-head">
-          <div class="console-dots"><span></span><span></span><span></span></div>
-          <span>node · javascript</span>
-        </div>
-        <div class="console-body ${success ? "ok" : "err"}">${body}</div>
-        <div class="console-meta">
-          <span class="${statusClass}">${escapeHtml(statusLabel)}</span>
-          <span>exit ${data.exitCode ?? "?"}</span>
-        </div>
-      </div>
-    `;
-    chat.appendChild(card);
-    scrollBottom();
+    // Bugs
+    if (data.bugs && data.bugs.length) {
+      html += '<div style="margin-top:12px;padding:10px;background:#1e1b16;border-left:3px solid #f59e0b;border-radius:8px;">';
+      html += '<div style="font-size:12px;font-weight:700;color:#f59e0b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Bugs détectés (' + data.bugs.length + ')</div>';
+      for (var j = 0; j < data.bugs.length; j++) {
+        var bug = data.bugs[j];
+        var color = bug.severity === "error" ? "#f85149" : (bug.severity === "warning" ? "#f59e0b" : "#8b5cf6");
+        html += '<div style="padding:6px 0;border-bottom:1px solid #2a2521;font-size:13px;color:var(--text-dim);">';
+        html += '<span style="color:' + color + ';font-weight:600;">' + bug.severity.toUpperCase() + '</span> ';
+        html += 'Ligne ' + (bug.line || "?") + ' : ' + escapeHtml(bug.message);
+        if (bug.fix) {
+          html += '<div style="margin-top:3px;font-size:12px;color:var(--muted);">→ ' + escapeHtml(bug.fix) + '</div>';
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+    } else {
+      html += '<div style="margin-top:8px;color:var(--ok);font-size:13px;">Aucun bug détecté.</div>';
+    }
+
+    appendBot(html);
   }
 
   // ---------- IDE ----------
   function setIdeOutput(html) {
-    $("#ideOutput").innerHTML = html;
+    ideOutput.innerHTML = html;
   }
 
-  async function runIdeCode() {
-    const code = $("#ideCode").value;
+  function runIdeAction() {
+    var code = ideCode.value;
     if (!code.trim()) {
-      setIdeOutput("<span class='err'>Code vide.</span>");
+      setIdeOutput('<span class="err">Code vide.</span>');
       return;
     }
-    setIdeOutput("<span class='muted'>Exécution…</span>");
+
     try {
-      const res = await fetch("/api/run-js", {
+      localStorage.setItem("dreks_ide_code", code);
+    } catch (e) {}
+
+    if (ideLang.value === "javascript") {
+      setIdeOutput('<span class="muted">Exécution…</span>');
+
+      fetch("/api/run-js", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setIdeOutput(
-          `<span class='ok'>Succès</span>\n\n` +
-          escapeHtml(data.stdout || "(sortie vide)") +
-          (data.stderr ? `\n\n<span class='err'>stderr :\n${escapeHtml(data.stderr)}</span>` : "")
-        );
-      } else {
-        setIdeOutput(
-          `<span class='err'>Erreur (${escapeHtml(data.phase || "inconnu")})</span>\n\n` +
-          escapeHtml(data.log || data.stderr || "Aucun log")
-        );
-      }
-    } catch (e) {
-      setIdeOutput(`<span class='err'>Erreur réseau : ${escapeHtml(e.message)}</span>`);
+        body: JSON.stringify({ code: code })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data.success) {
+            var s = '<span class="ok">✔ Succès</span>\n\n';
+            s += escapeHtml(data.stdout || "(sortie vide)");
+            if (data.stderr) s += '\n\n<span class="err">stderr :\n' + escapeHtml(data.stderr) + '</span>';
+            s += '\n\n<span class="muted">exit ' + (data.exitCode != null ? data.exitCode : "?") + '</span>';
+            setIdeOutput(s);
+          } else {
+            setIdeOutput('<span class="err">✘ Erreur (' + escapeHtml(data.phase || "?") + ')</span>\n\n' + escapeHtml(data.log || data.stderr || "Erreur inconnue"));
+          }
+        })
+        .catch(function (e) {
+          setIdeOutput('<span class="err">Erreur réseau : ' + escapeHtml(e.message) + '</span>');
+        });
+    } else {
+      // analyse Python (ou JS) via /api/analyze
+      setIdeOutput('<span class="muted">Analyse…</span>');
+
+      fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: code, lang: ideLang.value })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data.error) {
+            setIdeOutput('<span class="err">✘ ' + escapeHtml(data.error) + '</span>');
+            return;
+          }
+          var s = '<span class="ok">Résumé</span>\n' + escapeHtml(data.summary || "") + '\n\n';
+          if (data.blocks && data.blocks.length) {
+            s += '<span class="ok">Détail</span>\n';
+            data.blocks.slice(0, 40).forEach(function (b) {
+              s += escapeHtml(b.text) + '\n';
+            });
+            if (data.blocks.length > 40) s += '… et ' + (data.blocks.length - 40) + ' autres.\n';
+            s += '\n';
+          }
+          if (data.bugs && data.bugs.length) {
+            s += '<span class="warn">Bugs (' + data.bugs.length + ')</span>\n';
+            data.bugs.forEach(function (bug) {
+              var cls = bug.severity === "error" ? "err" : (bug.severity === "warning" ? "warn" : "muted");
+              s += '<span class="' + cls + '">[' + bug.severity.toUpperCase() + ']</span> Ligne ' + (bug.line || "?") + ' : ' + escapeHtml(bug.message) + '\n';
+              if (bug.fix) s += '   → ' + escapeHtml(bug.fix) + '\n';
+            });
+          } else {
+            s += '<span class="ok">Aucun bug détecté.</span>';
+          }
+          setIdeOutput(s);
+        })
+        .catch(function (e) {
+          setIdeOutput('<span class="err">Erreur réseau : ' + escapeHtml(e.message) + '</span>');
+        });
     }
   }
 
   // ---------- HELPERS ----------
   function escapeHtml(s) {
-    return String(s ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
   }
 
   document.addEventListener("DOMContentLoaded", init);
